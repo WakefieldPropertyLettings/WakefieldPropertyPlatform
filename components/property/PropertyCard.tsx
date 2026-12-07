@@ -6,9 +6,8 @@ type Property = {
   id: string;
   title: string;
   description?: string | null;
-  price: number;
+  price: number | string;
   location?: string | null;
-  address?: string | null;
   city?: string | null;
   postcode?: string | null;
   property_type?: string | null;
@@ -36,13 +35,13 @@ export default function PropertyCard({
     "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=1200&auto=format&fit=crop&q=85";
 
   const propertyLocation = [
-    property.address,
-    property.location || property.city,
+    property.location,
     property.postcode,
   ]
     .filter(Boolean)
     .join(", ");
 
+  const reserved = property.status === "reserved";
   const availableDate = property.available_from
     ? new Date(property.available_from).toLocaleDateString("en-GB", {
         day: "numeric",
@@ -166,11 +165,11 @@ export default function PropertyCard({
 
           <div className="col-span-2 sm:col-span-1">
             <p className="text-sm font-bold text-[#071b3a]">
-              {availableDate}
+              {reserved ? "Reserved" : availableDate}
             </p>
 
             <p className="text-xs text-slate-500">
-              Available from
+              {reserved ? "Listing status" : "Available from"}
             </p>
           </div>
         </div>

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { createClient } from "@supabase/supabase-js";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
@@ -35,6 +36,11 @@ type MarketingResult = {
 
 export async function POST(request: Request) {
   try {
+    const session = await createSessionClient();
+    const { data: { user }, error } = await session.auth.getUser();
+    if (error || user?.email?.toLowerCase() !== "admin@wakefieldpropertylettings.co.uk") {
+      return NextResponse.json({ error: "Unauthorised." }, { status: 401 });
+    }
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(
         {

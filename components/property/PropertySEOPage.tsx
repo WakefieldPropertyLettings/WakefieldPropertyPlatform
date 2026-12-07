@@ -1,6 +1,7 @@
 import Link from "next/link";
 import PropertyCard from "@/components/property/PropertyCard";
 import { createClient } from "@/lib/supabase/server";
+import { publicPropertyFields } from "@/lib/public-properties";
 
 type Property = {
   id: string;
@@ -8,7 +9,6 @@ type Property = {
   description?: string | null;
   price: number;
   location?: string | null;
-  address?: string | null;
   city?: string | null;
   postcode?: string | null;
   property_type?: string | null;
@@ -22,6 +22,7 @@ type Property = {
   garden?: boolean | null;
   pet_friendly?: boolean | null;
   image?: string | null;
+  status?: string | null;
 };
 
 type Props = {
@@ -46,10 +47,8 @@ export default async function PropertySEOPage({
   const supabase = await createClient();
 
   const { data, error } = await supabase
-  .from("properties")
-  .select("*")
-  .eq("website_visible", true)
-  .neq("status", "let_agreed")
+  .from("public_property_listings")
+  .select(publicPropertyFields)
   .in("property_type", propertyTypes)
   .order("id", { ascending: false });
 
@@ -88,14 +87,14 @@ export default async function PropertySEOPage({
               href="/eligibility"
               className="rounded-xl bg-[#D4AF37] px-6 py-3 font-bold text-[#071b3a] transition hover:opacity-90"
             >
-              Check Eligibility
+              Book a Viewing
             </Link>
           </div>
         </header>
 
         <section>
           <h2 className="mb-7 font-serif text-3xl font-bold text-[#071b3a]">
-            Currently Available
+            Property Listings
           </h2>
 
           {error ? (
@@ -166,7 +165,7 @@ export default async function PropertySEOPage({
                 href="/eligibility"
                 className="rounded-xl bg-[#D4AF37] px-6 py-3 font-bold text-[#071b3a]"
               >
-                Check Eligibility
+                Book a Viewing
               </Link>
             </div>
           </div>
