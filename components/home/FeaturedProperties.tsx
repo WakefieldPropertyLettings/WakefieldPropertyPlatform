@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 
 import { createClient } from "@/lib/supabase/client";
+import { publicPropertyFields } from "@/lib/public-properties";
 import PropertyCard from "../property/PropertyCard";
 
 type Property = {
@@ -13,7 +14,6 @@ type Property = {
   description?: string | null;
   price: number;
   location?: string | null;
-  address?: string | null;
   city?: string | null;
   postcode?: string | null;
   property_type?: string | null;
@@ -21,7 +21,7 @@ type Property = {
   bathrooms?: number | null;
   furnished?: boolean | null;
   bills_included?: boolean | null;
-  available?: boolean | null;
+  status?: string | null;
   available_from?: string | null;
   deposit?: string | number | null;
   parking?: boolean | null;
@@ -47,10 +47,8 @@ export default function FeaturedProperties() {
       setLoading(true);
 
       const { data, error } = await supabase
-  .from("properties")
-  .select("*")
-  .eq("website_visible", true)
-  .neq("status", "let_agreed")
+  .from("public_property_listings")
+  .select(publicPropertyFields)
   .order("id", { ascending: false })
   .limit(3);
 
@@ -95,7 +93,7 @@ export default function FeaturedProperties() {
             </h2>
 
             <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-              Explore a selection of quality homes available across Wakefield
+              Explore a selection of quality homes across Wakefield
               and the surrounding areas.
             </p>
           </div>

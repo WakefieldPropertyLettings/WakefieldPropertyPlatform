@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import PropertyCard from "@/components/property/PropertyCard";
 import { createClient } from "@/lib/supabase/server";
+import { publicPropertyFields, publicPropertySearch } from "@/lib/public-properties";
 
 type Property = {
   id: string;
   title: string;
   description?: string | null;
-  price: number;
+  price: number | string;
   location?: string | null;
-  address?: string | null;
   city?: string | null;
   postcode?: string | null;
   property_type?: string | null;
@@ -64,14 +65,15 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function PropertiesPage() {
+export default async function PropertiesPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const search = publicPropertySearch(await searchParams);
   const supabase = await createClient();
 
   const { data, error } = await supabase
-  .from("properties")
-  .select("*")
-  .eq("website_visible", true)
-  .neq("status", "let_agreed")
+  .from("public_property_listings")
+  .select(publicPropertyFields)
   .order("id", {
     ascending: false,
   });
@@ -84,7 +86,7 @@ export default async function PropertiesPage() {
   }
 
   const properties =
-    (data as Property[] | null) ?? [];
+    ((data as Property[] | null) ?? []).filter(search.matches);
 
   return (
     <main className="min-h-screen bg-[#f7f8fb] px-5 pb-20 pt-32 sm:px-8">
@@ -163,6 +165,13 @@ export default async function PropertiesPage() {
             PROPERTIES
         ===================================================== */}
 
+        {search.active && (
+          <div className="mb-5 flex flex-wrap items-center gap-4">
+            {!error && <p>{properties.length} matching {properties.length === 1 ? "property" : "properties"}</p>}
+            <Link href="/properties" className="font-semibold underline">Clear search filters</Link>
+          </div>
+        )}
+
         {error ? (
           <div className="rounded-3xl border border-red-200 bg-red-50 px-6 py-12 text-center">
 
@@ -179,12 +188,12 @@ export default async function PropertiesPage() {
           <div className="rounded-3xl border border-slate-200 bg-white px-6 py-14 text-center shadow-sm">
 
             <h2 className="font-serif text-2xl font-bold text-[#071b3a]">
-              No properties currently available
+              {search.active ? "No properties match these filters" : "No properties currently available"}
             </h2>
 
             <p className="mt-3 text-slate-600">
-              New rooms, studios, flats and houses are added regularly.
-              Please check back soon or contact our team.
+              {search.active ? "Clear the filters to browse all published listings." :
+                "New rooms, studios, flats and houses are added regularly. Please check back soon or contact our team."}
             </p>
 
           </div>
@@ -245,7 +254,7 @@ export default async function PropertiesPage() {
               href="/eligibility"
               className="rounded-xl bg-[#D4AF37] px-7 py-4 text-center font-bold text-[#071b3a] transition hover:opacity-90"
             >
-              Check Eligibility
+              Book a Viewing
             </a>
 
             <a

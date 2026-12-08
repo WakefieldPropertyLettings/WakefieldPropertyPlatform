@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { enquiryPropertyLabel, type EnquiryProperty } from "@/lib/enquiry-flow";
 
 type EligibilitySubmission = {
   enquiryFor?: string;
@@ -29,6 +30,7 @@ type EligibilitySubmission = {
   email?: string;
 
   propertyReference?: string;
+  propertyId?: string;
 };
 
 type TenNinetyResponse = {
@@ -99,6 +101,26 @@ export async function POST(request: Request) {
       );
     }
 
+    submission.propertyReference = undefined;
+    if (submission.propertyId !== undefined) {
+      const id = submission.propertyId;
+      if (typeof id !== "string" || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
+        return NextResponse.json({ error: "Invalid property selection." }, { status: 400 });
+      }
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (!anonKey) {
+        return NextResponse.json({ error: "The property could not be checked." }, { status: 503 });
+      }
+      const catalog = createClient(supabaseUrl, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: property, error } = await catalog.from("public_property_listings")
+        .select("id,title,location,postcode,status").eq("id", Number(id)).maybeSingle();
+      if (error) return NextResponse.json({ error: "The property could not be checked." }, { status: 503 });
+      if (!property) return NextResponse.json({ error: "Choose a currently published property." }, { status: 400 });
+      submission.propertyReference = enquiryPropertyLabel(property as EnquiryProperty);
+    }
+
     const supabase = createClient(
       supabaseUrl,
       serviceRoleKey,
@@ -120,6 +142,7 @@ export async function POST(request: Request) {
     } = await supabase
       .from("enquiries")
       .insert({
+        ...(submission.propertyId ? { property_id: Number(submission.propertyId) } : {}),
         enquiry_for:
           submission.enquiryFor || null,
 

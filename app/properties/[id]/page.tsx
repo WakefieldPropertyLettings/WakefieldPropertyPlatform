@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import PropertyGallery from "@/components/property/PropertyGallery";
 import { createClient } from "@/lib/supabase/server";
+import { publicPropertyFields } from "@/lib/public-properties";
 
 type Props = {
   params: Promise<{
@@ -23,7 +24,6 @@ type Property = {
   price: number | string;
 
   location?: string | null;
-  address?: string | null;
   city?: string | null;
   postcode?: string | null;
 
@@ -36,6 +36,7 @@ type Property = {
   bills_included?: boolean | null;
 
   available_from?: string | null;
+  status?: string | null;
 
   deposit?: string | number | null;
 
@@ -76,7 +77,7 @@ export async function generateMetadata({
     data,
     error,
   } = await supabase
-    .from("properties")
+    .from("public_property_listings")
     .select(
       `
       id,
@@ -84,17 +85,14 @@ export async function generateMetadata({
       description,
       price,
       location,
-      address,
-      city,
       postcode,
       property_type,
       bedrooms,
-      image
+      image,
+      status
       `
     )
     .eq("id", propertyId)
-.eq("website_visible", true)
-.neq("status", "let_agreed")
 .single();
 
   if (error || !data) {
@@ -126,7 +124,6 @@ export async function generateMetadata({
     "Property";
 
   const location =
-    property.city?.trim() ||
     property.location?.trim() ||
     "Wakefield";
 
@@ -136,20 +133,18 @@ export async function generateMetadata({
       ? `${property.bedrooms} Bedroom `
       : "";
 
+  const reserved = property.status === "reserved";
   const seoTitle =
-    `${bedroomText}${propertyType} to Rent in ${location} | ${formattedPrice} PCM`;
+    `${reserved ? "Reserved | " : ""}${bedroomText}${propertyType} to Rent in ${location} | ${formattedPrice} PCM`;
 
   const fallbackDescription =
     `${bedroomText}${propertyType.toLowerCase()} to rent in ${location}` +
-    `${
-      property.postcode
-        ? `, ${property.postcode}`
-        : ""
-    } for ${formattedPrice} PCM. ` +
+    ` for ${formattedPrice} PCM. ` +
     `View photos, property details and enquire online with Wakefield Property Lettings Ltd.`;
 
-  const description =
-    property.description
+  const description = reserved
+    ? `Reserved ${propertyType.toLowerCase()} in ${location}. View property details or enquire with Wakefield Property Lettings Ltd.`
+    : property.description
       ?.replace(/\s+/g, " ")
       .trim()
       .slice(0, 155) ||
@@ -240,11 +235,9 @@ export default async function PropertyDetailsPage({
   --------------------------------------------------------- */
 
   const { data, error: propertyError } = await supabase
-  .from("properties")
-  .select("*")
+  .from("public_property_listings")
+  .select(publicPropertyFields)
   .eq("id", propertyId)
-  .eq("website_visible", true)
-  .neq("status", "let_agreed")
   .single();
 
   if (
@@ -270,12 +263,14 @@ export default async function PropertyDetailsPage({
     data: gallery,
     error: galleryError,
   } = await supabase
-    .from("property_images")
+    .from("public_property_gallery")
     .select("image_url")
     .eq(
       "property_id",
       propertyId
-    );
+    )
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
 
   if (galleryError) {
     console.error(
@@ -325,6 +320,7 @@ export default async function PropertyDetailsPage({
      FORMATTING
   --------------------------------------------------------- */
 
+  const reserved = property.status === "reserved";
   const availableFrom =
     property.available_from
       ? new Date(
@@ -375,14 +371,11 @@ export default async function PropertyDetailsPage({
         )
       : "Contact us";
 
-  const propertyLocation =
-    [
-      property.location,
-      property.postcode,
-    ]
-      .filter(Boolean)
-      .join(", ") ||
-    "Wakefield";
+  // Use an approximate area for public display. Exact registered addresses
+  // and full postcodes must not be exposed through this page or its map.
+  const publicArea = "Wakefield";
+  const propertyLocation = publicArea;
+  const mapEmbedUrl = `https://www.google.com/maps?q=${encodeURIComponent(publicArea + ", West Yorkshire, UK")}&output=embed`;
 
   /* =========================================================
      PAGE
@@ -546,9 +539,9 @@ export default async function PropertyDetailsPage({
 
               <PropertyStat
                 icon="📅"
-                label="Available"
+                label={reserved ? "Listing status" : "Available"}
                 value={
-                  availableFrom
+                  reserved ? "Reserved" : availableFrom
                 }
               />
 
@@ -572,11 +565,7 @@ export default async function PropertyDetailsPage({
                 </div>
               ) : (
                 <p className="mt-5 leading-8 text-slate-600">
-                  This property is
-                  available to rent
-                  through Wakefield
-                  Property Lettings
-                  Ltd. Please contact
+                  {reserved ? "This property is reserved." : "This property is listed by Wakefield Property Lettings Ltd."} Please contact
                   our team for further
                   details or to arrange
                   a viewing.
@@ -584,6 +573,28 @@ export default async function PropertyDetailsPage({
               )}
 
             </div>
+
+            {/* =================================================
+                APPROXIMATE LOCATION MAP
+            ================================================= */}
+
+            <section className="mt-8 rounded-3xl bg-white p-7 shadow-sm sm:p-9" aria-label="Approximate property area">
+              <h2 className="font-serif text-3xl font-bold text-[#071b3a]">
+                Location map
+              </h2>
+              <p className="mt-3 text-sm leading-6 text-slate-600">
+                This map shows the general Wakefield area, not the exact property address.
+                Please contact our team for viewing arrangements.
+              </p>
+              <iframe
+                title="Map of the approximate Wakefield area"
+                src={mapEmbedUrl}
+                className="mt-5 h-80 w-full rounded-2xl border-0 sm:h-96"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            </section>
 
             {/* =================================================
                 PROPERTY FEATURES
@@ -618,9 +629,9 @@ export default async function PropertyDetailsPage({
                 />
 
                 <DetailRow
-                  label="Available from"
+                  label={reserved ? "Listing status" : "Available from"}
                   value={
-                    availableFrom
+                    reserved ? "Reserved" : availableFrom
                   }
                 />
 
@@ -670,11 +681,8 @@ export default async function PropertyDetailsPage({
                 />
 
                 <DetailRow
-                  label="Postcode"
-                  value={
-                    property.postcode ||
-                    "Not provided"
-                  }
+                  label="Area"
+                  value={publicArea}
                 />
 
               </div>
@@ -708,17 +716,10 @@ export default async function PropertyDetailsPage({
               </p>
 
              <Link
-  href={`/booking?propertyId=${property.id}`}
+  href={`/eligibility?propertyId=${property.id}`}
   className="mt-7 block rounded-xl bg-[#D4AF37] px-6 py-4 text-center font-bold text-[#071b3a] transition hover:opacity-90"
 >
   Book a Viewing
-</Link>
-
-<Link
-  href={`/eligibility?propertyId=${property.id}`}
-  className="mt-3 block rounded-xl border border-white/30 px-6 py-4 text-center font-bold text-white transition hover:bg-white/10"
->
-  Check Eligibility
 </Link>
 
 <Link
@@ -763,12 +764,12 @@ export default async function PropertyDetailsPage({
               <div className="mt-5">
 
                 <p className="text-sm text-slate-400">
-                  Available
+                  {reserved ? "Listing status" : "Available"}
                 </p>
 
                 <p className="mt-1 font-semibold">
                   {
-                    availableFrom
+                    reserved ? "Reserved" : availableFrom
                   }
                 </p>
 

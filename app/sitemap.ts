@@ -119,10 +119,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     );
 
     const { data: properties, error } = await supabase
-  .from("properties")
+  .from("public_property_listings")
   .select("id")
-  .eq("website_visible", true)
-  .neq("status", "let_agreed")
   .order("id", {
     ascending: false,
   });
